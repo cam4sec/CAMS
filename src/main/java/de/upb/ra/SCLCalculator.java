@@ -1,5 +1,6 @@
 package de.upb.ra;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.upb.ra.data.outpuModel.InvokedSrmInfo;
 import de.upb.ra.metrics.*;
@@ -42,7 +43,7 @@ public class SCLCalculator {
         for (Tag tag : method.getTags()) {
             if (tag instanceof VisibilityAnnotationTag vat) {
                 for (AnnotationTag at : vat.getAnnotations()) {
-                    if (at.getType().equals("Lorg/springframework/web/bind/annotation/ResponseBody;")) {
+                    if (at.getType().equals(AnnotationSrms.RESPONSE_BODY_ANNOTATION_TYPE)) {
                         return true;
                     }
                 }
@@ -69,15 +70,11 @@ public class SCLCalculator {
 
                 //TODO: Check for ResponseBody (also RequestParam) annotation here and add that to the basemetricinfo
                 if (!config.isIgnoreDefaultAnnotationSrms() && hasResponseBody(classMethod)) {
-                    if (config.getCweToWeaknessCategoryMap().containsKey("CWE-80")) {
+                    if (config.getCweToWeaknessCategoryMap().containsKey(AnnotationSrms.RESPONSE_BODY_CWE)) {
 
-                        val srm = new WiSeM(
-                                "@ResponseBody",
-                                Set.of(new TaintSpecificScoredSrm(TaintSpecificSrm.SINK, 1.0)),
-                                Set.of(new CweSpecificScoredSrm(new CweSpecificSrm("CWE-80", config.getCweWeightsMap().get("CWE-80")), 1.0))
-                        );
+                        val srm = AnnotationSrms.responseBodySink(config.getCweWeightsMap());
 
-                        val category = config.getCweToWeaknessCategoryMap().get("CWE-80");
+                        val category = config.getCweToWeaknessCategoryMap().get(AnnotationSrms.RESPONSE_BODY_CWE);
                         categoryToInvokedSrmMap.putIfAbsent(category, new ArrayList<>());
                         categoryToInvokedSrmMap.get(category).add(srm);
                         invokedSrmInfos.add(toInvokedSrmInfo(srm, getFirstSourceLine(classMethod), category));
@@ -169,13 +166,51 @@ public class SCLCalculator {
         return new CAMS(securityCharacteristics);
     }
 
+    /**
+     * Only used when writing scl_with_only_base.json.
+     * The impact score table and the category names are shared by all methods (one object from the config),
+     * so they are written once at the top of the file and not again in every method.
+     * The computation still uses them for every method as before.
+     */
+    @JsonIgnoreProperties({"weaknessCategoriesName", "weaknessCategoriesImpactScore"})
+    private abstract static class SecurityCharacteristicsOutputMixIn {
+    }
+
     public void writeWiSeMsToFile(SCISForAllMethodsInApp sclForAllMethods, String fileName) {
         ObjectMapper objectMapper = new ObjectMapper();
+        objectMapper.addMixIn(SecurityCharacteristics.class, SecurityCharacteristicsOutputMixIn.class);
+
+        val output = new LinkedHashMap<String, Object>();
+        output.put("weaknessCategoriesName", config.getWeaknessCategories());
+        output.put("weaknessCategoriesImpactScore", config.getImpactScoreMap());
+        output.put("globalMinSCIS", sclForAllMethods.getGlobalMinSCIS());
+        output.put("globalMaxSCIS", sclForAllMethods.getGlobalMaxSCIS());
+
+        // Only methods that invoke at least one SRM. Methods without SRMs have only zero values and are
+        // still listed (with SCIS 0) in scis_observation_incl_zeros.yml. Classes left without methods are skipped.
+        val classes = new ArrayList<Map<String, Object>>();
+        for (val sclForAClass : sclForAllMethods.getSclForAllClasses()) {
+            val methodsWithSrms = sclForAClass.getSclForAllMethods().stream()
+                    .filter(method -> !method.getCAMS().getSecurityCharacteristics().getWeaknessCategories().isEmpty())
+                    .toList();
+
+            if (methodsWithSrms.isEmpty()) {
+                continue;
+            }
+
+            val classOutput = new LinkedHashMap<String, Object>();
+            classOutput.put("clazz", sclForAClass.getClazz());
+            classOutput.put("sclForAllMethods", methodsWithSrms);
+            classOutput.put("classLevelMinSCl", sclForAClass.getClassLevelMinSCl());
+            classOutput.put("classLevelMaxSCl", sclForAClass.getClassLevelMaxSCl());
+            classes.add(classOutput);
+        }
+        output.put("sclForAllClasses", classes);
 
         try {
             // Write object to JSON file
             val file = new File(config.getOutputRootDirectory(), fileName);
-            objectMapper.writeValue(file, sclForAllMethods);
+            objectMapper.writeValue(file, output);
             log.info("Object has been written to the file: " + file);
         } catch (IOException e) {
             e.printStackTrace();

@@ -6,6 +6,7 @@ import de.upb.ra.data.inputModel.WeaknessCategoryWeights;
 import de.upb.ra.data.appConfigModel.Config;
 import de.upb.ra.data.appConfigModel.ConfigLoader;
 import de.upb.ra.data.appConfigModel.SrmSources;
+import de.upb.ra.metrics.AnnotationSrms;
 import de.upb.ra.metrics.WiSeM;
 import de.upb.ra.securityCriticalityAssessmentModel.ImpactScore;
 import lombok.extern.slf4j.Slf4j;
@@ -97,7 +98,16 @@ public class CliArgParser implements Callable<Integer> {
             combinedSrmMethodInfoMap.putAll(entry.getValue());
         }
 
-        log.info("Total srm method info size: {}", combinedSrmMethodInfoMap.size());
+        // SRMs that are not method calls (e.g. @ResponseBody) are also part of the computed metric,
+        // so they are written to additional_info.json as well
+        val annotationSrms = AnnotationSrms.getActiveAnnotationSrms(
+                config.getSecurityAssessmentConfig().getSrmSources().isIgnoreDefaultAnnotationSrms(),
+                this.cweToCategoryMap,
+                this.cweWeightsMap
+        );
+        combinedSrmMethodInfoMap.putAll(annotationSrms);
+
+        log.info("Total srm method info size: {} (of which annotation based: {})", combinedSrmMethodInfoMap.size(), annotationSrms.size());
         // AllMethodSaver.saveMethodsIntoTwoCategories(jimpleProvider, combinedSrmMethodInfoMap);
 
         val additionalInfo = new HashMap<Object, Object>();
