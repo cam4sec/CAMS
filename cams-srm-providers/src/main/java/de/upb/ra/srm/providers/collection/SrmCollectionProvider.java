@@ -21,9 +21,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * SRMs from an SRM collection file (type {@code SRM_COLLECTION}), such as {@code srms_all.json}: SRMs collected
- * from CodeQL, Semgrep and Bandit for several languages. The {@code language} of the source selects the language
- * (for example {@code python}).
+ * SRMs from an SRM collection file (type {@code SRM_COLLECTION}): the {@code cams_srms.json} files made by
+ * {@code srm-collector} (Python: CodeQL, Semgrep, Bandit; Java: CodeQL, Semgrep, Find Security Bugs, SpotBugs,
+ * SonarQube). The {@code language} of the source selects the language (for example {@code python}).
  * <p>
  * Every entry is translated by fixed rules, nothing is guessed:
  * <ul>
@@ -33,17 +33,14 @@ import java.util.regex.Pattern;
  *     qualified name ending with it ({@code flask.url_for}).</li>
  *     <li>{@code call_pattern}: {@link MatchKind#REGEX}. A {@code *} at the start means any receiver (one or more
  *     name parts, calls included); any other {@code *} means exactly one name part. Everything else is literal.</li>
- *     <li>{@code call_regex}: {@link MatchKind#REGEX} with the regex of the entry (field {@code regex}), written by
- *     the SRM refiner ({@code tools/srm-refiner}).</li>
+ *     <li>{@code call_regex}: {@link MatchKind#REGEX} with the regex of the entry (field {@code regex}).</li>
  *     <li>{@code import}: {@link MatchKind#IMPORT}.</li>
+ *     <li>{@code call} with a field {@code notation} (Java SRM collector): {@link MatchKind#METHOD_SIGNATURE} with the
+ *     field {@code signature} in that notation, for example {@code soot}.</li>
  * </ul>
- * Precision: the {@code precision} field of the entry (written by the SRM refiner). Without it, it is computed from
- * the API by the same fixed rules: {@code *.name} is NAME_ONLY, {@code *.a.name} PARTIAL_RECEIVER, any other
- * {@code *} MEMBER_WILDCARD, a Python built in that is only found in Semgrep taint sinks or in patterns with more
- * than the bare call BUILTIN_CONDITIONAL, everything else EXACT. The refiner is more precise for built ins because
- * it reads the rules; prefer its output.
- * Roles: the file has no role field. An SRM gets the role SINK only when the evidence says so explicitly (Semgrep
- * sink pattern or CodeQL sink model); otherwise it has no role. Use it with {@code useRoleWeights: false}.
+ * Precision: the field {@code precision} of the entry.
+ * <p>
+ * Roles: the field {@code roles} of the entry (the collectors write SINK only when the evidence says so explicitly).
  * <p>
  * CWEs: all CWEs of the entry with confidence 1, except CWEs that are not in the weakness categories. An entry
  * without any known CWE is skipped.
@@ -90,24 +87,40 @@ public class SrmCollectionProvider implements SrmProvider {
 
             String api = srm.path("api").asText();
             String kind = srm.path("kind").asText();
-            SrmDefinition definition = "call_regex".equals(kind)
-                    ? regexDefinition(api, srm.path("regex").asText(null))
-                    : toDefinition(api, kind, language);
+            String notation = srm.path("notation").asText(null);
+            SrmDefinition definition;
+            if ("call_regex".equals(kind)) {
+                definition = regexDefinition(api, srm.path("regex").asText(null));
+            } else if ("call".equals(kind) && notation != null) {
+                // an exact signature in the notation of a front end, for example soot (Java SRM collector)
+                definition = SrmDefinition.methodSignature(srm.path("signature").asText(api), notation);
+            } else {
+                definition = toDefinition(api, kind, language);
+            }
             if (definition == null) {
                 throw new SrmLoadException("Unknown SRM kind '" + kind + "' (or call_regex without regex) for " + api
                         + " in " + source.location());
             }
 
             String precisionName = srm.path("precision").asText(null);
-            SrmPrecision precision = precisionName == null ? computePrecision(api, kind, language, srm)
-                    : SrmPrecision.fromName(precisionName);
+            SrmPrecision precision = SrmPrecision.fromName(precisionName);
             if (precision == null) {
                 throw new SrmLoadException("Unknown precision '" + precisionName + "' for " + api + " in " + source.location());
             }
             definition.setPrecision(precision);
 
-            if (isExplicitSink(srm)) {
-                definition.addRole(new ScoredRole(SrmRole.SINK, 1.0));
+            if (!srm.has("roles")) {
+                throw new SrmLoadException("No roles field for " + api + " in " + source.location()
+                        + " (make the file with srm-collector)");
+            }
+            for (JsonNode role : srm.path("roles")) {
+                SrmRole srmRole;
+                try {
+                    srmRole = SrmRole.valueOf(role.asText().toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    throw new SrmLoadException("Unknown role '" + role.asText() + "' for " + api + " in " + source.location());
+                }
+                definition.addRole(new ScoredRole(srmRole, 1.0));
             }
 
             for (JsonNode cwe : srm.path("cwes")) {
@@ -154,46 +167,6 @@ public class SrmCollectionProvider implements SrmProvider {
         return new SrmDefinition(api, MatchKind.REGEX, regex, null);
     }
 
-    /**
-     * Precision of an entry without a {@code precision} field (same rules as the SRM refiner, see class comment).
-     */
-    static SrmPrecision computePrecision(String api, String kind, String language, JsonNode srm) {
-        if ("import".equals(kind)) {
-            return SrmPrecision.EXACT;
-        }
-        if ("call_regex".equals(kind)) {
-            return api.startsWith("{re:") ? SrmPrecision.PARTIAL_RECEIVER : SrmPrecision.MEMBER_WILDCARD;
-        }
-        if (!api.contains("*")) {
-            if ("call".equals(kind) && isBuiltin(api, language) && !flaggedAlone(api, srm)) {
-                return SrmPrecision.BUILTIN_CONDITIONAL;
-            }
-            return SrmPrecision.EXACT;
-        }
-        if (api.startsWith("*.")) {
-            return api.substring(2).matches("[A-Za-z_][A-Za-z0-9_]*") ? SrmPrecision.NAME_ONLY : SrmPrecision.PARTIAL_RECEIVER;
-        }
-        return api.startsWith("*") ? SrmPrecision.NAME_ONLY : SrmPrecision.MEMBER_WILDCARD;
-    }
-
-    /**
-     * True if some evidence flags the bare call: Bandit, CodeQL, or a Semgrep positive pattern that is just
-     * {@code name(...)}.
-     */
-    private static boolean flaggedAlone(String api, JsonNode srm) {
-        for (JsonNode evidence : srm.path("evidence")) {
-            String source = evidence.path("source").asText();
-            if ("bandit".equals(source) || "codeql".equals(source)) {
-                return true;
-            }
-            if ("semgrep".equals(source) && evidence.path("how_found").asText().contains("positive pattern")
-                    && (api + "(...)").equals(evidence.path("pattern").asText().trim())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static boolean isBuiltin(String name, String language) {
         return "python".equals(language) && PYTHON_BUILTINS.contains(name);
     }
@@ -213,21 +186,5 @@ public class SrmCollectionProvider implements SrmProvider {
             }
         }
         return regex.toString();
-    }
-
-    /**
-     * True if a Semgrep rule lists the SRM in its sink patterns or a CodeQL model lists it as a sink.
-     */
-    private static boolean isExplicitSink(JsonNode srm) {
-        for (JsonNode evidence : srm.path("evidence")) {
-            if ("semgrep".equals(evidence.path("source").asText())
-                    && evidence.path("how_found").asText().contains("sink pattern")) {
-                return true;
-            }
-            if (evidence.path("codeql_model").has("sink_kind")) {
-                return true;
-            }
-        }
-        return false;
     }
 }

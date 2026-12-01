@@ -72,7 +72,7 @@ Most formats contain only one kind of SRM, so the provider sets the match kind f
 | `SECUCHECK` | Directory with SecuCheck FluentTQL specification jars | `METHOD_SIGNATURE`, notation `soot` |
 | `SPRING_ANNOTATIONS` | Built in: `@ResponseBody` (sink, CWE-80) and `@RequestParam` (source, CWE-20) | `METHOD_ANNOTATION`, `PARAMETER_ANNOTATION` |
 | `CAMS` | JSON file in the CAMS SRM format | as written in the file |
-| `SRM_COLLECTION` | SRM collection such as `srms_all.json` (CodeQL, Semgrep, Bandit); needs `language`, e.g. `python` | `call`: `METHOD_SIGNATURE` (notation = language; a bare name that is not a built in: `REGEX` name or `*.name`), `call_pattern`: `REGEX` (leading `*` = any receiver, other `*` = one name), `call_regex`: `REGEX` (field `regex`, from the SRM refiner), `import`: `IMPORT`; field `precision` |
+| `SRM_COLLECTION` | `cams_srms.json` made by `../srm-collector` (Python or Java); needs `language`, e.g. `python` | `call`: `METHOD_SIGNATURE` (notation = language, or the field `notation`, e.g. `soot`; a bare Python name that is not a built in: `REGEX` name or `*.name`), `call_pattern`: `REGEX` (leading `*` = any receiver, other `*` = one name), `call_regex`: `REGEX` (field `regex`), `import`: `IMPORT`; fields `precision` and `roles` are required |
 
 Providers also keep their own rules for skipping SRMs whose CWEs are not in the weakness categories
 (`SrmLoadContext.isKnownCwe`).
@@ -92,7 +92,7 @@ then the Spring annotations.
 
 ## SRM precision
 
-Every SRM has a precision (`SrmPrecision`). Providers set it; SRMs without it (all Java providers) are `EXACT`.
+Every SRM has a precision (`SrmPrecision`). The `SRM_COLLECTION` provider reads it from the file; the other providers (SWAN, SecuCheck, Spring annotations, CAMS) give `EXACT`.
 
 | Precision | Meaning | Example |
 |---|---|---|
@@ -105,9 +105,8 @@ Every SRM has a precision (`SrmPrecision`). Providers set it; SRMs without it (a
 `securityAssessmentConfig.excludedSrmPrecisions` (default empty) leaves out the SRMs with these precisions. They
 are listed in `additional_info.json` under `excludedSrms` (only written when something was left out).
 
-`tools/srm-refiner/refine_srms.py` makes an SRM collection more precise before CAMS reads it: it fills in Semgrep
-placeholders from the rule itself (`*.get` from `$G.get(...)` with `$G = globals()` becomes `globals().get`) and
-writes the precision of every SRM. See `tools/srm-refiner/README.md`.
+The precision is set by `../srm-collector`, which also fills in Semgrep placeholders from the rule itself
+(`*.get` from `$G.get(...)` with `$G = globals()` becomes `globals().get`). See `../srm-collector/README.md`.
 
 ## WiSeM options
 
