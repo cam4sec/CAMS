@@ -12,7 +12,9 @@ import de.upb.ra.data.inputModel.WeaknessCategoryWeights;
 import de.upb.ra.data.appConfigModel.Config;
 import de.upb.ra.data.appConfigModel.ConfigLoader;
 import de.upb.ra.data.appConfigModel.SrmSources;
+import de.upb.ra.frontend.python.PythonAstFrontend;
 import de.upb.ra.frontend.soot.SootCodeFrontend;
+import de.upb.ra.metrics.MultiCweCategoryRule;
 import de.upb.ra.securityCriticalityAssessmentModel.ImpactScore;
 import de.upb.ra.srm.providers.SrmProviders;
 import de.upb.ra.srm.providers.spring.SpringAnnotationSrmProvider;
@@ -99,7 +101,8 @@ public class CliArgParser implements Callable<Integer> {
                     this.loadedSrmSources,
                     this.cweWeightsMap,
                     frontend.getSignatureNotation(),
-                    CoreMatcherFactories.forFrontend(frontend)
+                    CoreMatcherFactories.forFrontend(frontend),
+                    excludedSrmPrecisions(config)
             );
         } catch (UnsupportedSrmException e) {
             log.error(e.getMessage());
@@ -117,6 +120,7 @@ public class CliArgParser implements Callable<Integer> {
                 .rootPackage(config.getAppConfiguration().getAppRootPackage())
                 .ciaWeights(config.getSecurityAssessmentConfig().getCiaWeights())
                 .criticalityLevels(config.getSecurityAssessmentConfig().getCriticalityLevels())
+                .multiCweCategoryRule(MultiCweCategoryRule.fromConfig(config.getSecurityAssessmentConfig().getMultiCweCategory()))
                 .build();
 
         // All SRMs used in this run (sources merged in priority order) are written to additional_info.json
@@ -128,6 +132,13 @@ public class CliArgParser implements Callable<Integer> {
         val additionalInfo = new HashMap<Object, Object>();
         additionalInfo.put("Srms", combinedSrmMethodInfoMap);
         additionalInfo.put("totalNumberOfSrm", combinedSrmMethodInfoMap.size());
+        if (!srmCatalog.getExcludedSrms().isEmpty()) {
+            // only written when SRMs were left out, so runs without exclusions keep their output
+            log.info("SRMs left out because of their precision: {}", srmCatalog.getExcludedSrms().size());
+            additionalInfo.put("excludedSrmPrecisions", config.getSecurityAssessmentConfig().getExcludedSrmPrecisions());
+            additionalInfo.put("excludedSrms", srmCatalog.getExcludedSrms());
+            additionalInfo.put("totalNumberOfExcludedSrm", srmCatalog.getExcludedSrms().size());
+        }
         FileUtils.writeToJsonFile(
                 new File(config.getAppConfiguration().getOutputRootDir(), "additional_info.json"),
                 additionalInfo
@@ -141,6 +152,20 @@ public class CliArgParser implements Callable<Integer> {
         log.info("Time taken (milliseconds): {}", duration_1 / 1_000_000);
 
         return 0;
+    }
+
+    /**
+     * Precisions to leave out, from securityAssessmentConfig.excludedSrmPrecisions (validated by the config loader).
+     */
+    private static java.util.Set<de.upb.ra.api.srm.SrmPrecision> excludedSrmPrecisions(Config config) {
+        val names = config.getSecurityAssessmentConfig().getExcludedSrmPrecisions();
+        val result = java.util.EnumSet.noneOf(de.upb.ra.api.srm.SrmPrecision.class);
+        if (names != null) {
+            for (val name : names) {
+                result.add(de.upb.ra.api.srm.SrmPrecision.fromName(name));
+            }
+        }
+        return result;
     }
 
     /**
@@ -206,7 +231,7 @@ public class CliArgParser implements Callable<Integer> {
                 continue;
             }
 
-            if (!loadSrmSource(new SrmSourceSpec(srmSource.getType(), srmSource.getPath(), false))) {
+            if (!loadSrmSource(new SrmSourceSpec(srmSource.getType(), srmSource.getPath(), false, srmSource.getLanguage()))) {
                 System.exit(1);
             }
         }
@@ -242,6 +267,16 @@ public class CliArgParser implements Callable<Integer> {
     private static CodeFrontend createFrontend(String frontendName, Config config) throws IOException {
         if (SootCodeFrontend.NAME.equalsIgnoreCase(frontendName)) {
             return SootCodeFrontend.create(new File(config.getAppConfiguration().getAppClassPath()));
+        }
+
+        if (PythonAstFrontend.NAME.equalsIgnoreCase(frontendName)) {
+            // appClassPath is the directory with the Python source code; the program facts are kept in the output directory
+            val frontend = PythonAstFrontend.create(
+                    new File(config.getAppConfiguration().getAppClassPath()),
+                    new File(config.getAppConfiguration().getOutputRootDir(), "program_facts.json")
+            );
+            frontend.getWarnings().forEach(log::warn);
+            return frontend;
         }
 
         log.error("Unknown code front end: {}", frontendName);

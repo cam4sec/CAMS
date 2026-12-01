@@ -1,6 +1,8 @@
 package de.upb.ra.data.appConfigModel;
 
+import de.upb.ra.metrics.MultiCweCategoryRule;
 import de.upb.ra.metrics.TaintSpecificSrm;
+import de.upb.ra.metrics.WiSeM;
 import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.yaml.snakeyaml.Yaml;
@@ -39,8 +41,29 @@ public class ConfigLoader {
         logNullErrorAndExit(config.getSecurityAssessmentConfig().getSrmSources(), "securityAssessmentConfig.srmSources");
         logNullErrorAndExit(config.getSecurityAssessmentConfig().getSrmSources().isIgnoreDefaultSrms(), "securityAssessmentConfig.srmSources.ignoreDefaultSrms");
         logNullErrorAndExit(config.getSecurityAssessmentConfig().getSrmSources().isIgnoreDefaultAnnotationSrms(), "securityAssessmentConfig.srmSources.ignoreDefaultAnnotationSrms");
-        if (config.getSecurityAssessmentConfig().getRoleRanks() != null) {
+        val useRoleWeights = config.getSecurityAssessmentConfig().getUseRoleWeights() == null
+                || config.getSecurityAssessmentConfig().getUseRoleWeights();
+        WiSeM.setUseRoleWeights(useRoleWeights);
+
+        if (useRoleWeights && config.getSecurityAssessmentConfig().getRoleRanks() != null) {
             validateAndUpdateRoleRanks(config);
+        }
+
+        val multiCweCategory = config.getSecurityAssessmentConfig().getMultiCweCategory();
+        if (multiCweCategory != null && MultiCweCategoryRule.fromConfig(multiCweCategory) == null) {
+            log.error("securityAssessmentConfig.multiCweCategory must be FIRST or HIGHEST_WEIGHT, but is {}", multiCweCategory);
+            System.exit(1);
+        }
+
+        val excludedSrmPrecisions = config.getSecurityAssessmentConfig().getExcludedSrmPrecisions();
+        if (excludedSrmPrecisions != null) {
+            for (val name : excludedSrmPrecisions) {
+                if (de.upb.ra.api.srm.SrmPrecision.fromName(name) == null) {
+                    log.error("securityAssessmentConfig.excludedSrmPrecisions: unknown precision {}. Known: {}", name,
+                            java.util.Arrays.toString(de.upb.ra.api.srm.SrmPrecision.values()));
+                    System.exit(1);
+                }
+            }
         }
 
         checkForCustomSources(config.getSecurityAssessmentConfig().getSrmSources());

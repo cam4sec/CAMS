@@ -21,7 +21,7 @@ public class SecurityCharacteristics {
         }
 
         return allSrms.stream()
-                .mapToDouble(srm -> srm.getTaintSpecificAggregatedWeight().weight() * srm.getCweSpecificAggregatedWeight())
+                .mapToDouble(srm -> srm.roleWeightFactor() * srm.getCweSpecificAggregatedWeight())
                 .sum();
     }
 

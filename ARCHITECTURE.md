@@ -19,7 +19,9 @@ framework. Everything that is language or framework specific lives in a **code f
 | `cams-api` | Contracts and interfaces: program facts, CAMS SRM format, `CodeFrontend`, `SrmProvider`, `CallSiteMatcherFactory` | nothing |
 | `cams-core` | WiSeM, CAMS model, normalisation, classification, SRM catalog and generic matchers, output files, configuration | `cams-api` and generic libraries (no Soot, no SecuCheck) |
 | `cams-frontend-soot` | Code front end for Java bytecode with Soot (`java-soot`) | `cams-api`, Soot, JimpleProvider |
-| `cams-srm-providers` | SRM providers: `SWAN`, `SECUCHECK`, `SPRING_ANNOTATIONS`, `CAMS`; the default SRM files | `cams-api`, SRM catalog and SecuCheck libraries |
+| `cams-frontend-facts` | Generic code front end that reads program facts from a JSON file | `cams-api`, Jackson |
+| `cams-frontend-python` | Code front end for Python source code (`python-ast`): ships a Python script that uses Python's own `ast` module | `cams-api`, `cams-frontend-facts` |
+| `cams-srm-providers` | SRM providers: `SWAN`, `SECUCHECK`, `SPRING_ANNOTATIONS`, `CAMS`, `SRM_COLLECTION`; the default SRM files | `cams-api`, SRM catalog and SecuCheck libraries |
 | `cams-cli` | Command line tool: reads the configuration, loads SRMs and the front end, runs the core; builds the runnable jar | all modules |
 
 Build everything with `mvn package` in this folder. The runnable jar is
@@ -48,7 +50,7 @@ Every SRM is an `SrmDefinition`:
 | Field | Meaning |
 |---|---|
 | `id` | Name of the SRM in the output files (for signatures: the signature) |
-| `matchKind` | How it is matched: `METHOD_SIGNATURE`, `REGEX`, `METHOD_ANNOTATION`, `PARAMETER_ANNOTATION` |
+| `matchKind` | How it is matched: `METHOD_SIGNATURE`, `REGEX`, `METHOD_ANNOTATION`, `PARAMETER_ANNOTATION`, `IMPORT` |
 | `pattern` | What is matched: signature, regular expression or annotation name |
 | `notation` | Signature notation for `METHOD_SIGNATURE`, for example `soot` |
 | `roles` | Data flow roles with confidence: `SOURCE`, `SINK`, `SANITIZER`, `PROPAGATOR` |
@@ -70,6 +72,7 @@ Most formats contain only one kind of SRM, so the provider sets the match kind f
 | `SECUCHECK` | Directory with SecuCheck FluentTQL specification jars | `METHOD_SIGNATURE`, notation `soot` |
 | `SPRING_ANNOTATIONS` | Built in: `@ResponseBody` (sink, CWE-80) and `@RequestParam` (source, CWE-20) | `METHOD_ANNOTATION`, `PARAMETER_ANNOTATION` |
 | `CAMS` | JSON file in the CAMS SRM format | as written in the file |
+| `SRM_COLLECTION` | SRM collection such as `srms_all.json` (CodeQL, Semgrep, Bandit); needs `language`, e.g. `python` | `call`: `METHOD_SIGNATURE` (notation = language; a bare name that is not a built in: `REGEX` name or `*.name`), `call_pattern`: `REGEX` (leading `*` = any receiver, other `*` = one name), `call_regex`: `REGEX` (field `regex`, from the SRM refiner), `import`: `IMPORT`; field `precision` |
 
 Providers also keep their own rules for skipping SRMs whose CWEs are not in the weakness categories
 (`SrmLoadContext.isKnownCwe`).
@@ -87,10 +90,57 @@ then the Spring annotations.
 * `additional_info.json` lists all SRMs of the run. For an id that is in more than one source, the last source wins
   (the same behaviour as earlier versions).
 
+## SRM precision
+
+Every SRM has a precision (`SrmPrecision`). Providers set it; SRMs without it (all Java providers) are `EXACT`.
+
+| Precision | Meaning | Example |
+|---|---|---|
+| `EXACT` | fully named API | `os.chmod`, any Soot signature |
+| `MEMBER_WILDCARD` | module or object named, member not | `subprocess.*` |
+| `PARTIAL_RECEIVER` | receiver partly known | `*.objects.create` |
+| `NAME_ONLY` | only the method name is known | `*.get` |
+| `BUILTIN_CONDITIONAL` | built in that the rules flag only under extra conditions | `float` |
+
+`securityAssessmentConfig.excludedSrmPrecisions` (default empty) leaves out the SRMs with these precisions. They
+are listed in `additional_info.json` under `excludedSrms` (only written when something was left out).
+
+`tools/srm-refiner/refine_srms.py` makes an SRM collection more precise before CAMS reads it: it fills in Semgrep
+placeholders from the rule itself (`*.get` from `$G.get(...)` with `$G = globals()` becomes `globals().get`) and
+writes the precision of every SRM. See `tools/srm-refiner/README.md`.
+
+## WiSeM options
+
+* `securityAssessmentConfig.useRoleWeights` (default `true`): `true` gives the TOSEM formula
+  WiSeM(A) = sum f(SRM) x W_c(SRM) x W_t(SRM). `false` leaves the role weight out:
+  WiSeM(A) = sum f(SRM) x W_c(SRM). Use `false` for SRMs without data flow roles, such as the Python SRMs.
+  `roleRanks` is ignored when it is `false`.
+* `securityAssessmentConfig.multiCweCategory` (default `FIRST`): the weakness category of an SRM with several CWEs.
+  The weight is always the highest CWE weight. `FIRST` (TOSEM implementation) counts the SRM in the category of the
+  first CWE; `HIGHEST_WEIGHT` counts it in the category of the CWE with the highest weight (ties: CWE name).
+
+## Python front end (`python-ast`)
+
+`cams_python_frontend.py` (standard library only) reads every `.py` file below `appClassPath` with Python's `ast`
+module and writes the program facts to `program_facts.json` in the output directory. It needs `python3`
+(or the interpreter in the environment variable `CAMS_PYTHON`).
+
+* Method ids: `module:qualified.name`, for example `app.views:UserView.get`. Code at module level is
+  `module:<module>`, code in a class body `module:Cls.<class>`.
+* Call targets use the notation of the Python SRMs: imports and aliases are resolved (`sp.run` with
+  `import subprocess as sp` is `subprocess.run`), `()` marks the result of a call (`sqlite3.connect().execute`),
+  simple local variables and `self` attributes set in the class are followed, built in functions keep their name
+  (`eval`), and anything that cannot be resolved keeps its text (`cursor.execute`).
+* Imports are reported per method (module level imports belong to `<module>`), so `IMPORT` SRMs can match.
+
+Weakness categories for Python: `weakness-categories/python/` (the CWE weights are computed once with
+`cams-weights-computations`, see the README there).
+
 ## Adding a new language or framework
 
-1. Create a new module, for example `cams-frontend-python-xyz`, that depends only on `cams-api`.
-2. Implement `CodeFrontend`, `ApplicationUnit` and `MethodFacts`.
+1. Create a new module, for example `cams-frontend-javascript-xyz`, that depends only on `cams-api`
+   (and `cams-frontend-facts` if the extraction is written in another language and writes a program facts file).
+2. Implement `CodeFrontend`, `ApplicationUnit` and `MethodFacts`, or write a program facts JSON file.
 3. If the SRMs for that language use a new notation or kind, either write them in the CAMS SRM format or add a
    provider, and if needed a `CallSiteMatcherFactory` in the front end.
 4. Register the front end in `CliArgParser.createFrontend` and select it with `appConfiguration.frontend` in the

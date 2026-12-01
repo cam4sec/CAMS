@@ -1,0 +1,104 @@
+# Weakness categories for the CAMS Python front end (input for cams-weights-computations).
+# The first 7 categories are the TOSEM categories with all their CWEs; the others are new for Python.
+# Every CWE of the Python SRMs (srms_all.json) is in exactly one category.
+command:
+  - 77
+  - 78
+  - 88
+  - 917
+  - 553
+log:
+  - 117
+  - 209
+  - 532
+  - 538
+path:
+  - 22
+  - 35
+  - 36
+  - 73
+  - 99
+  - 426
+  - 668
+  - 706
+  - 23
+  - 377
+sql:
+  - 89
+  - 564
+  - 943
+xml:
+  - 91
+  - 611
+  - 643
+  - 652
+xss:
+  - 79
+  - 80
+  - 81
+  - 83
+  - 84
+  - 85
+  - 86
+  - 87
+attack_Surface:
+  - 20
+  - 116
+  - 138
+  - 791
+  - 792
+  - 838
+code_injection:
+  - 94
+  - 95
+  - 96
+deserialization:
+  - 502
+crypto:
+  - 310
+  - 326
+  - 327
+  - 328
+  - 330
+  - 916
+transport:
+  - 295
+  - 319
+  - 523
+  - 614
+  - 1004
+  - 1275
+ssrf_redirect:
+  - 918
+  - 601
+sensitive_data:
+  - 200
+  - 312
+  - 315
+  - 359
+  - 489
+  - 497
+  - 522
+access_control:
+  - 250
+  - 276
+  - 284
+  - 287
+  - 352
+  - 521
+  - 673
+  - 732
+  - 915
+  - 939
+  - 942
+other_injection:
+  - 74
+  - 90
+  - 93
+  - 113
+  - 134
+  - 704
+  - 1236
+resource_use:
+  - 400
+  - 1333

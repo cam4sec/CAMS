@@ -19,6 +19,7 @@ public final class SrmDefinition {
     private final String notation;
     private final Set<ScoredRole> roles = new LinkedHashSet<>();
     private final Set<ScoredCwe> cwes = new LinkedHashSet<>();
+    private SrmPrecision precision = SrmPrecision.EXACT;
 
     /**
      * @param id        id of the SRM as it appears in the output files (for signatures this is the signature itself,
@@ -69,6 +70,18 @@ public final class SrmDefinition {
      */
     public Set<ScoredCwe> getCwes() {
         return Collections.unmodifiableSet(cwes);
+    }
+
+    /**
+     * How precisely this SRM names its API; {@link SrmPrecision#EXACT} unless the provider says otherwise.
+     */
+    public SrmPrecision getPrecision() {
+        return precision;
+    }
+
+    public SrmDefinition setPrecision(SrmPrecision precision) {
+        this.precision = Objects.requireNonNull(precision, "precision");
+        return this;
     }
 
     public SrmDefinition addRole(ScoredRole role) {

@@ -7,6 +7,7 @@ import de.upb.ra.api.srm.MatchKind;
 import de.upb.ra.api.srm.ScoredCwe;
 import de.upb.ra.api.srm.ScoredRole;
 import de.upb.ra.api.srm.SrmDefinition;
+import de.upb.ra.api.srm.SrmPrecision;
 import de.upb.ra.metrics.CweSpecificScoredSrm;
 import de.upb.ra.metrics.CweSpecificSrm;
 import de.upb.ra.metrics.TaintSpecificScoredSrm;
@@ -27,6 +28,7 @@ import lombok.val;
  *     <li>Method and parameter annotation SRMs are matched by their fully qualified annotation name.
  *     If two sources define the same annotation SRM, the first source wins.</li>
  * </ul>
+ * SRMs with an excluded {@link SrmPrecision} are left out completely; they are listed in {@link #getExcludedSrms()}.
  */
 public final class SrmCatalog {
     /**
@@ -36,9 +38,16 @@ public final class SrmCatalog {
     }
 
     /**
-     * An annotation SRM with the {@link WiSeM} object that is used when it matches.
+     * An SRM that is not matched against call sites (annotation or import) with the {@link WiSeM} object that is used
+     * when it matches.
      */
     public record AnnotationSrm(SrmDefinition definition, WiSeM wiSeM) {
+    }
+
+    /**
+     * An SRM that was left out because of its precision.
+     */
+    public record ExcludedSrm(String source, String id, SrmPrecision precision) {
     }
 
     private record Source(String name, HashMap<String, WiSeM> wiSeMs, List<CallSiteMatcher> matchers) {
@@ -47,11 +56,26 @@ public final class SrmCatalog {
     private final List<Source> sources;
     private final List<AnnotationSrm> methodAnnotationSrms;
     private final List<AnnotationSrm> parameterAnnotationSrms;
+    private final List<AnnotationSrm> importSrms;
+    private final List<ExcludedSrm> excludedSrms;
 
-    private SrmCatalog(List<Source> sources, List<AnnotationSrm> methodAnnotationSrms, List<AnnotationSrm> parameterAnnotationSrms) {
+    private SrmCatalog(List<Source> sources, List<AnnotationSrm> methodAnnotationSrms, List<AnnotationSrm> parameterAnnotationSrms,
+                       List<AnnotationSrm> importSrms, List<ExcludedSrm> excludedSrms) {
         this.sources = sources;
         this.methodAnnotationSrms = methodAnnotationSrms;
         this.parameterAnnotationSrms = parameterAnnotationSrms;
+        this.importSrms = importSrms;
+        this.excludedSrms = excludedSrms;
+    }
+
+    /**
+     * Builds the catalog with all SRMs (no precision excluded).
+     */
+    public static SrmCatalog build(List<LoadedSource> loadedSources,
+                                   Map<String, Double> cweWeights,
+                                   String frontendNotation,
+                                   List<CallSiteMatcherFactory> matcherFactories) throws UnsupportedSrmException {
+        return build(loadedSources, cweWeights, frontendNotation, matcherFactories, Set.of());
     }
 
     /**
@@ -61,22 +85,35 @@ public final class SrmCatalog {
      * @param cweWeights        CWE weights from the weakness categories file
      * @param frontendNotation  signature notation of the active front end
      * @param matcherFactories  call site matcher factories, tried in this order for every SRM
+     * @param excludedPrecisions SRMs with one of these precisions are left out
      * @throws UnsupportedSrmException if some SRMs cannot be matched with the active front end
      */
     public static SrmCatalog build(List<LoadedSource> loadedSources,
                                    Map<String, Double> cweWeights,
                                    String frontendNotation,
-                                   List<CallSiteMatcherFactory> matcherFactories) throws UnsupportedSrmException {
+                                   List<CallSiteMatcherFactory> matcherFactories,
+                                   Set<SrmPrecision> excludedPrecisions) throws UnsupportedSrmException {
         val unsupported = new ArrayList<String>();
+        val excluded = new ArrayList<ExcludedSrm>();
         val sources = new ArrayList<Source>();
         val methodAnnotationSrms = new LinkedHashMap<String, AnnotationSrm>();
         val parameterAnnotationSrms = new LinkedHashMap<String, AnnotationSrm>();
+        val importSrms = new LinkedHashMap<String, AnnotationSrm>();
 
         for (val loadedSource : loadedSources) {
+            val definitions = new ArrayList<SrmDefinition>();
+            for (val definition : loadedSource.definitions().values()) {
+                if (excludedPrecisions.contains(definition.getPrecision())) {
+                    excluded.add(new ExcludedSrm(loadedSource.name(), definition.getId(), definition.getPrecision()));
+                } else {
+                    definitions.add(definition);
+                }
+            }
+
             // The WiSeM objects are created in the order of the definitions, so the maps and sets are built
             // exactly the same way in every run.
             val wiSeMs = new HashMap<String, WiSeM>();
-            for (val definition : loadedSource.definitions().values()) {
+            for (val definition : definitions) {
                 wiSeMs.put(definition.getId(), toWiSeM(definition, cweWeights));
             }
 
@@ -86,7 +123,7 @@ public final class SrmCatalog {
                 definitionsPerFactory.put(factory, new ArrayList<>());
             }
 
-            for (val definition : loadedSource.definitions().values()) {
+            for (val definition : definitions) {
                 val kind = definition.getMatchKind();
 
                 if (kind.isCallSiteKind()) {
@@ -102,6 +139,8 @@ public final class SrmCatalog {
                     methodAnnotationSrms.putIfAbsent(definition.getPattern(), new AnnotationSrm(definition, wiSeMs.get(definition.getId())));
                 } else if (kind == MatchKind.PARAMETER_ANNOTATION) {
                     parameterAnnotationSrms.putIfAbsent(definition.getPattern(), new AnnotationSrm(definition, wiSeMs.get(definition.getId())));
+                } else if (kind == MatchKind.IMPORT) {
+                    importSrms.putIfAbsent(definition.getPattern(), new AnnotationSrm(definition, wiSeMs.get(definition.getId())));
                 }
             }
 
@@ -122,7 +161,9 @@ public final class SrmCatalog {
         return new SrmCatalog(
                 List.copyOf(sources),
                 List.copyOf(methodAnnotationSrms.values()),
-                List.copyOf(parameterAnnotationSrms.values())
+                List.copyOf(parameterAnnotationSrms.values()),
+                List.copyOf(importSrms.values()),
+                List.copyOf(excluded)
         );
     }
 
@@ -166,6 +207,20 @@ public final class SrmCatalog {
 
     public List<AnnotationSrm> getParameterAnnotationSrms() {
         return parameterAnnotationSrms;
+    }
+
+    /**
+     * SRMs left out because of their precision, in the order of the sources and of their definitions.
+     */
+    public List<ExcludedSrm> getExcludedSrms() {
+        return excludedSrms;
+    }
+
+    /**
+     * Import SRMs (matched against the imports of a method).
+     */
+    public List<AnnotationSrm> getImportSrms() {
+        return importSrms;
     }
 
     /**

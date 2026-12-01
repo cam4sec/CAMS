@@ -36,6 +36,14 @@ public interface MethodFacts {
     List<CallSite> getCallSites();
 
     /**
+     * Imports inside this method (for module level code: the module level imports), one entry per imported name.
+     * Front ends for languages without imports in methods can keep the default.
+     */
+    default List<ImportFact> getImports() {
+        return List.of();
+    }
+
+    /**
      * First source line of the method body, or -1 if it is not known. Used as the line of SRMs that have no
      * call site, such as annotations.
      */

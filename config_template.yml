@@ -2,7 +2,7 @@ appConfiguration: # Mandatory
   appClassPath: "Application Class Path"  # Mandatory
   outputRootDir: "Root Directory for Output"  # Mandatory
   appRootPackage: "Optional: Root Package of the Application that need assessment"  # Optional
-  frontend: "java-soot"  # Optional: code front end (language and framework), default java-soot
+  frontend: "java-soot"  # Optional: code front end, "java-soot" (default) or "python-ast" (appClassPath = Python source directory)
 
 securityAssessmentConfig: # Mandatory
   weaknessCategoriesInfoPath: "Path of the SecPropertiesInfo file" # Mandatory
@@ -11,10 +11,12 @@ securityAssessmentConfig: # Mandatory
     customSources: # default value is null
       - priority: 1
         path: "Path of the Source 1"
-        type: "SECUCHECK, SWAN or CAMS"
+        type: "SECUCHECK, SWAN, CAMS or SRM_COLLECTION"
+        language: "python"  # Only for SRM_COLLECTION: which language of the collection to use
       - priority: 2
         path: "Path of the Source 2"
-        type: "SECUCHECK, SWAN or CAMS"
+        type: "SECUCHECK, SWAN, CAMS or SRM_COLLECTION"
+        language: "python"  # Only for SRM_COLLECTION: which language of the collection to use
 
     ignoreDefaultSrms: true # default value is true
 
@@ -22,6 +24,11 @@ securityAssessmentConfig: # Mandatory
     confidentiality: 0.33
     integrity: 0.33
     availability: 0.33
+
+  useRoleWeights: true # Optional, default true (TOSEM formula). false: WiSeM = f(SRM) x W_c(SRM), roleRanks is ignored
+
+  multiCweCategory: "FIRST" # Optional, default FIRST. HIGHEST_WEIGHT: SRM with several CWEs counts in the category of its highest weighted CWE
+  # excludedSrmPrecisions: ["NAME_ONLY", "BUILTIN_CONDITIONAL"] # Optional, default none. Leave out imprecise SRMs (see ARCHITECTURE.md)
 
   roleRanks: # Optional default value is yet to decide
     source: 2

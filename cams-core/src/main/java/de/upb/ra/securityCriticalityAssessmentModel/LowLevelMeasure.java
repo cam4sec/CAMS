@@ -31,7 +31,7 @@ public class LowLevelMeasure {
 
     public double getWeightedSrmFrequency() {
         val res = wiSeMS.stream()
-                .mapToDouble(srm -> srm.getTaintSpecificAggregatedWeight().weight() * srm.getCweSpecificAggregatedWeight())
+                .mapToDouble(srm -> srm.roleWeightFactor() * srm.getCweSpecificAggregatedWeight())
                 .sum();
 
         return res;

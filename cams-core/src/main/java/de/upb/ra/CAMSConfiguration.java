@@ -3,6 +3,7 @@ package de.upb.ra;
 import de.upb.ra.api.frontend.CodeFrontend;
 import de.upb.ra.core.srm.SrmCatalog;
 import de.upb.ra.data.appConfigModel.CIAWeights;
+import de.upb.ra.metrics.MultiCweCategoryRule;
 import de.upb.ra.securityCriticalityAssessmentModel.ImpactScore;
 import lombok.Builder;
 import lombok.Data;
@@ -27,4 +28,6 @@ public class CAMSConfiguration {
     private final String rootPackage;
     private final CIAWeights ciaWeights;
     private final List<String> criticalityLevels;
+    // Which category an SRM with several CWEs is counted in
+    private final MultiCweCategoryRule multiCweCategoryRule;
 }

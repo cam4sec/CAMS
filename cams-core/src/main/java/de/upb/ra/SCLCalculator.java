@@ -71,6 +71,18 @@ public class SCLCalculator {
                     }
                 }
 
+                // SRMs that are imports (e.g. Python "import pickle"): once for every matching import
+                if (!srmCatalog.getImportSrms().isEmpty()) {
+                    for (val importFact : method.getImports()) {
+                        for (val importSrm : srmCatalog.getImportSrms()) {
+                            val pattern = importSrm.definition().getPattern();
+                            if (importFact.name().equals(pattern) || importFact.name().startsWith(pattern + ".")) {
+                                addInvokedSrm(categoryToInvokedSrmMap, invokedSrmInfos, importSrm.wiSeM(), importFact.lineNumber(), 1);
+                            }
+                        }
+                    }
+                }
+
                 // SRMs that are called in the method
                 for (val callSite : method.getCallSites()) {
                     val matchedSrm = srmCatalog.matchCallSite(callSite);
@@ -106,6 +118,10 @@ public class SCLCalculator {
         return methodDisplaySignatures.get(methodId);
     }
 
+    private MultiCweCategoryRule categoryRule() {
+        return config.getMultiCweCategoryRule() == null ? MultiCweCategoryRule.FIRST : config.getMultiCweCategoryRule();
+    }
+
     /**
      * Adds an SRM found in the method {@code count} times to its weakness category and to the output details.
      */
@@ -115,7 +131,7 @@ public class SCLCalculator {
                                int lineNumber,
                                int count) {
         // Get the weakness category key once and reuse it
-        String category = srm.getWeaknessCategoryForTheCwe(config.getCweToWeaknessCategoryMap());
+        String category = categoryRule().categoryOf(srm, config.getCweToWeaknessCategoryMap());
 
         categoryToInvokedSrmMap.putIfAbsent(category, new ArrayList<>());
         for (int i = 0; i < count; i++) {

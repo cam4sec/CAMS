@@ -17,6 +17,7 @@
     <dependency><groupId>de.upb.ra</groupId><artifactId>cams-core</artifactId></dependency>
     <dependency><groupId>de.upb.ra</groupId><artifactId>cams-frontend-soot</artifactId></dependency>
     <dependency><groupId>de.upb.ra</groupId><artifactId>cams-srm-providers</artifactId></dependency>
+    <dependency><groupId>de.upb.ra</groupId><artifactId>cams-frontend-python</artifactId></dependency>
     <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
     <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId></dependency>
 

@@ -20,7 +20,13 @@ public enum MatchKind {
     /**
      * Fully qualified annotation name on a parameter. Counted once for every annotated parameter.
      */
-    PARAMETER_ANNOTATION(false);
+    PARAMETER_ANNOTATION(false),
+    /**
+     * Imported module or name, for example {@code Crypto.Cipher}. Matches an import of the name itself or of anything
+     * below it ({@code Crypto.Cipher.AES}). Counted once for every matching import, in the method that contains the
+     * import (module level imports belong to the module level code).
+     */
+    IMPORT(false);
 
     private final boolean callSiteKind;
 
