@@ -107,7 +107,9 @@ public class CAMSRunner {
     private Map<Integer, CriticalityInfo> getSortedListFromUnSortedList(List<CriticalityInfo> map) {
         val temp = map.stream()
                 .filter(entry -> entry.getScis() != 0.0)
-                .sorted(Comparator.comparingDouble(CriticalityInfo::getScis).reversed())
+                .sorted(Comparator.comparingDouble(CriticalityInfo::getScis).reversed()
+                        // methods with equal scores are ordered by signature, so the ranking is the same in every run
+                        .thenComparing(CriticalityInfo::getMethodSignature))
                 .toList();
 
         val result = new LinkedHashMap<Integer, CriticalityInfo>();
@@ -120,7 +122,9 @@ public class CAMSRunner {
 
     private Map<Integer, CriticalityInfo> getSortedListFromUnSortedListIncludingZeros(List<CriticalityInfo> map) {
         val temp = map.stream()
-                .sorted(Comparator.comparingDouble(CriticalityInfo::getScis).reversed())
+                .sorted(Comparator.comparingDouble(CriticalityInfo::getScis).reversed()
+                        // methods with equal scores are ordered by signature, so the ranking is the same in every run
+                        .thenComparing(CriticalityInfo::getMethodSignature))
                 .toList();
 
         val result = new LinkedHashMap<Integer, CriticalityInfo>();

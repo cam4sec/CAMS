@@ -14,6 +14,7 @@ import soot.SootMethod;
 import soot.tagkit.AnnotationTag;
 import soot.tagkit.Tag;
 import soot.tagkit.VisibilityAnnotationTag;
+import soot.tagkit.VisibilityParameterAnnotationTag;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,6 +53,28 @@ public class SCLCalculator {
         return false;
     }
 
+    /**
+     * Number of parameters of the method that have the Spring @RequestParam annotation.
+     */
+    private static int countRequestParams(SootMethod method) {
+        int count = 0;
+        for (Tag tag : method.getTags()) {
+            if (tag instanceof VisibilityParameterAnnotationTag paramTag) {
+                for (VisibilityAnnotationTag paramAnnotations : paramTag.getVisibilityAnnotations()) {
+                    if (paramAnnotations == null || paramAnnotations.getAnnotations() == null) {
+                        continue;
+                    }
+                    for (AnnotationTag at : paramAnnotations.getAnnotations()) {
+                        if (at.getType().equals(AnnotationSrms.REQUEST_PARAM_ANNOTATION_TYPE)) {
+                            count++;
+                        }
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
     public SCISForAllMethodsInApp computeWiSeM(Map<Integer, Map<String, WiSeM>> srms) {
         val sclForAllMethodsInApp = new SCISForAllMethodsInApp(); // Complete methods in the app
 
@@ -68,7 +91,7 @@ public class SCLCalculator {
                 // Details of every SRM call site in the current method (only for the output files)
                 List<InvokedSrmInfo> invokedSrmInfos = new ArrayList<>();
 
-                //TODO: Check for ResponseBody (also RequestParam) annotation here and add that to the basemetricinfo
+                // @ResponseBody sink (annotation on the method)
                 if (!config.isIgnoreDefaultAnnotationSrms() && hasResponseBody(classMethod)) {
                     if (config.getCweToWeaknessCategoryMap().containsKey(AnnotationSrms.RESPONSE_BODY_CWE)) {
 
@@ -80,6 +103,23 @@ public class SCLCalculator {
                         invokedSrmInfos.add(toInvokedSrmInfo(srm, getFirstSourceLine(classMethod), category));
                     }
 
+                }
+
+                // @RequestParam source: one entry for every annotated parameter
+                if (!config.isIgnoreDefaultAnnotationSrms() && config.getCweToWeaknessCategoryMap().containsKey(AnnotationSrms.REQUEST_PARAM_CWE)) {
+                    int requestParamCount = countRequestParams(classMethod);
+
+                    if (requestParamCount > 0) {
+                        val srm = AnnotationSrms.requestParamSource(config.getCweWeightsMap());
+                        val category = config.getCweToWeaknessCategoryMap().get(AnnotationSrms.REQUEST_PARAM_CWE);
+                        val line = getFirstSourceLine(classMethod);
+
+                        categoryToInvokedSrmMap.putIfAbsent(category, new ArrayList<>());
+                        for (int i = 0; i < requestParamCount; i++) {
+                            categoryToInvokedSrmMap.get(category).add(srm);
+                            invokedSrmInfos.add(toInvokedSrmInfo(srm, line, category));
+                        }
+                    }
                 }
 
                 for (val invokedMethod : config.getJimpleProvider().getAllInvokedMethodSignature(appClass.getName(), classMethod.getSignature())) {
