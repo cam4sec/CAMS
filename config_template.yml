@@ -28,7 +28,7 @@ securityAssessmentConfig: # Mandatory
   useRoleWeights: true # Optional, default true (TOSEM formula). false: WiSeM = f(SRM) x W_c(SRM), roleRanks is ignored
 
   multiCweCategory: "FIRST" # Optional, default FIRST. HIGHEST_WEIGHT: SRM with several CWEs counts in the category of its highest weighted CWE
-  # excludedSrmPrecisions: ["NAME_ONLY", "BUILTIN_CONDITIONAL"] # Optional, default none. Leave out imprecise SRMs (see ARCHITECTURE.md)
+  # excludedSrmPrecisions: ["NAME_ONLY", "BUILTIN_CONDITIONAL", "CONDITIONAL"] # Optional, default none. Leave out imprecise SRMs (see ARCHITECTURE.md)
 
   roleRanks: # Optional default value is yet to decide
     source: 2

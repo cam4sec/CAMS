@@ -16,7 +16,12 @@ public enum SrmPrecision {
     /** Only the method name is known, for example {@code *.get}. It matches every call with that name. */
     NAME_ONLY,
     /** A built in function that the source rules flag only under extra conditions, for example {@code float}. */
-    BUILTIN_CONDITIONAL;
+    BUILTIN_CONDITIONAL,
+    /**
+     * An API that the source rules report only under extra conditions: other code around the call or constraints on
+     * its arguments, for example {@code List.add} only when a {@code ProcessBuilder} follows.
+     */
+    CONDITIONAL;
 
     /**
      * @return the precision with this name (case does not matter), or null if there is none

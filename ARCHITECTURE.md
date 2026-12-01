@@ -101,6 +101,7 @@ Every SRM has a precision (`SrmPrecision`). The `SRM_COLLECTION` provider reads 
 | `PARTIAL_RECEIVER` | receiver partly known | `*.objects.create` |
 | `NAME_ONLY` | only the method name is known | `*.get` |
 | `BUILTIN_CONDITIONAL` | built in that the rules flag only under extra conditions | `float` |
+| `CONDITIONAL` | API that the rules report only under extra conditions (other code around it, constraints on its arguments) | `List.add` only before a `ProcessBuilder` |
 
 `securityAssessmentConfig.excludedSrmPrecisions` (default empty) leaves out the SRMs with these precisions. They
 are listed in `additional_info.json` under `excludedSrms` (only written when something was left out).
