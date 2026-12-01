@@ -2,6 +2,7 @@ appConfiguration: # Mandatory
   appClassPath: "Application Class Path"  # Mandatory
   outputRootDir: "Root Directory for Output"  # Mandatory
   appRootPackage: "Optional: Root Package of the Application that need assessment"  # Optional
+  frontend: "java-soot"  # Optional: code front end (language and framework), default java-soot
 
 securityAssessmentConfig: # Mandatory
   weaknessCategoriesInfoPath: "Path of the SecPropertiesInfo file" # Mandatory
@@ -10,10 +11,10 @@ securityAssessmentConfig: # Mandatory
     customSources: # default value is null
       - priority: 1
         path: "Path of the Source 1"
-        type: "SECUCHECK OR SWAN"
+        type: "SECUCHECK, SWAN or CAMS"
       - priority: 2
         path: "Path of the Source 2"
-        type: "SECUCHECK OR SWAN"
+        type: "SECUCHECK, SWAN or CAMS"
 
     ignoreDefaultSrms: true # default value is true
 

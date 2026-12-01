@@ -4,15 +4,35 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>de.upb.ra</groupId>
-  <artifactId>cams</artifactId>
+  <artifactId>cams-parent</artifactId>
   <version>1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
 
   <name>CAMS: Criticality Assessment Model for Security</name>
+  <description>
+    Language and framework agnostic CAMS. The core computes WiSeM and SCIS from facts given by a code front end
+    and from SRMs given by SRM providers in the CAMS SRM format.
+  </description>
+
+  <modules>
+    <!-- Contracts and interfaces only, no dependencies -->
+    <module>cams-api</module>
+    <!-- WiSeM, the hierarchical model, normalisation and output files; no language or framework dependency -->
+    <module>cams-core</module>
+    <!-- Code front end: Java bytecode with Soot -->
+    <module>cams-frontend-soot</module>
+    <!-- SRM providers: SWAN JSON, SecuCheck FluentTQL, Spring annotations, CAMS SRM format -->
+    <module>cams-srm-providers</module>
+    <!-- Command line tool that wires everything together and builds the runnable jar -->
+    <module>cams-cli</module>
+  </modules>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
+    <secucheck.version>SC-1.2.0</secucheck.version>
+    <jackson.version>2.15.0</jackson.version>
   </properties>
 
   <repositories>
@@ -30,203 +50,46 @@
     </repository>
   </repositories>
 
-  <dependencies>
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter-api</artifactId>
-      <version>5.10.0</version>
-      <scope>test</scope>
-    </dependency>
+  <dependencyManagement>
+    <dependencies>
+      <!-- CAMS modules -->
+      <dependency><groupId>de.upb.ra</groupId><artifactId>cams-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>de.upb.ra</groupId><artifactId>cams-core</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>de.upb.ra</groupId><artifactId>cams-frontend-soot</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>de.upb.ra</groupId><artifactId>cams-srm-providers</artifactId><version>${project.version}</version></dependency>
 
-    <dependency>
-      <groupId>de.fraunhofer.iem.secucheck</groupId>
-      <artifactId>secucheck-commons-utility</artifactId>
-      <version>SC-1.2.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>nz.ac.waikato.cms.weka</groupId>
-      <artifactId>weka-stable</artifactId>
-      <version>3.8.6</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.yaml</groupId>
-      <artifactId>snakeyaml</artifactId>
-      <version>2.2</version> <!-- or latest stable -->
-    </dependency>
-
-    <dependency>
-      <groupId>de.fraunhofer.iem</groupId>
-      <artifactId>srm-catalog</artifactId>
-      <version>1.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>de.fraunhofer.iem.secucheck</groupId>
-      <artifactId>fluentTQL2English</artifactId>
-      <version>SC-1.2.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>net.java.dev.jna</groupId>
-      <artifactId>jna</artifactId>
-      <version>5.2.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>de.fraunhofer.iem.secucheck</groupId>
-      <artifactId>fluentTql</artifactId>
-      <version>SC-1.2.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>com.fasterxml.jackson.dataformat</groupId>
-      <artifactId>jackson-dataformat-yaml</artifactId>
-      <version>2.15.0</version> <!-- or latest -->
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-math3</artifactId>
-      <version>3.6.1</version>
-    </dependency>
-
-    <dependency>
-      <groupId>com.github.haifengl</groupId>
-      <artifactId>smile-core</artifactId>
-      <version>2.6.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.osgi</groupId>
-      <artifactId>org.osgi.service.prefs</artifactId>
-      <version>1.1.1</version>
-    </dependency>
-
-    <dependency>
-      <groupId>com.github.mauricioaniche</groupId>
-      <artifactId>ck</artifactId>
-      <version>0.7.0</version>
-      <exclusions>
-        <exclusion>
-          <groupId>org.osgi</groupId>
-          <artifactId>org.osgi.service.prefs</artifactId>
-        </exclusion>
-      </exclusions>
-    </dependency>
-
-    <dependency>
-      <groupId>org.soot-oss</groupId>
-      <artifactId>soot</artifactId>
-      <version>4.3.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.json</groupId>
-      <artifactId>json</artifactId>
-      <version>20200518</version>
-    </dependency>
-
-    <dependency>
-      <groupId>de.fraunhofer.iem</groupId>
-      <artifactId>JimpleProviderLib</artifactId>
-      <version>v1.0.0-SNAPSHOT</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.projectlombok</groupId>
-      <artifactId>lombok</artifactId>
-      <version>1.18.24</version>
-      <scope>compile</scope>
-    </dependency>
-
-    <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-      <version>2.15.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.poi</groupId>
-      <artifactId>poi</artifactId>
-      <version>5.2.5</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.poi</groupId>
-      <artifactId>poi-ooxml</artifactId>
-      <version>5.3.0</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-collections4</artifactId>
-      <version>4.4</version>
-    </dependency>
-
-    <dependency>
-      <groupId>commons-io</groupId>
-      <artifactId>commons-io</artifactId>
-      <version>2.16.0</version> <!-- Use version 2.7 or above -->
-    </dependency>
-
-    <dependency>
-      <groupId>com.github.javaparser</groupId>
-      <artifactId>javaparser-core</artifactId>
-      <version>3.24.0</version> <!-- Use the latest version -->
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.logging.log4j</groupId>
-      <artifactId>log4j-api</artifactId>
-      <version>2.17.2</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.logging.log4j</groupId>
-      <artifactId>log4j-core</artifactId>
-      <version>2.17.2</version>
-    </dependency>
-
-    <dependency>
-      <groupId>info.picocli</groupId>
-      <artifactId>picocli</artifactId>
-      <version>4.7.0</version> <!-- Check for the latest version -->
-    </dependency>
-
-    <dependency>
-      <groupId>de.fraunhofer.iem.secucheck</groupId>
-      <artifactId>fluentTQLClassLoader</artifactId>
-      <version>SC-1.2.0</version>
-    </dependency>
-  </dependencies>
-
-  <build>
-    <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-assembly-plugin</artifactId>
-        <version>3.3.0</version> <!-- Use the latest version -->
-        <configuration>
-          <descriptorRefs>
-            <descriptorRef>jar-with-dependencies</descriptorRef>
-          </descriptorRefs>
-          <archive>
-            <manifest>
-              <mainClass>de.upb.ra.App</mainClass> <!-- Replace with your main class -->
-            </manifest>
-          </archive>
-        </configuration>
-        <executions>
-          <execution>
-            <phase>package</phase>
-            <goals>
-              <goal>single</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin>
-    </plugins>
-  </build>
+      <!-- Same versions as the single module CAMS before the refactoring -->
+      <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter-api</artifactId><version>5.10.0</version><scope>test</scope></dependency>
+      <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>1.18.24</version></dependency>
+      <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>1.7.32</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.dataformat</groupId><artifactId>jackson-dataformat-yaml</artifactId><version>${jackson.version}</version></dependency>
+      <dependency><groupId>org.yaml</groupId><artifactId>snakeyaml</artifactId><version>2.2</version></dependency>
+      <dependency><groupId>nz.ac.waikato.cms.weka</groupId><artifactId>weka-stable</artifactId><version>3.8.6</version></dependency>
+      <dependency><groupId>org.apache.commons</groupId><artifactId>commons-math3</artifactId><version>3.6.1</version></dependency>
+      <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>5.2.5</version></dependency>
+      <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId><version>5.3.0</version></dependency>
+      <dependency><groupId>org.soot-oss</groupId><artifactId>soot</artifactId><version>4.3.0</version></dependency>
+      <dependency><groupId>de.fraunhofer.iem</groupId><artifactId>JimpleProviderLib</artifactId><version>v1.0.0-SNAPSHOT</version></dependency>
+      <dependency><groupId>de.fraunhofer.iem</groupId><artifactId>srm-catalog</artifactId><version>1.0</version></dependency>
+      <dependency><groupId>de.fraunhofer.iem.secucheck</groupId><artifactId>secucheck-commons-utility</artifactId><version>${secucheck.version}</version></dependency>
+      <dependency><groupId>de.fraunhofer.iem.secucheck</groupId><artifactId>fluentTql</artifactId><version>${secucheck.version}</version></dependency>
+      <dependency><groupId>de.fraunhofer.iem.secucheck</groupId><artifactId>fluentTQLClassLoader</artifactId><version>${secucheck.version}</version></dependency>
+      <dependency><groupId>de.fraunhofer.iem.secucheck</groupId><artifactId>fluentTQL2English</artifactId><version>${secucheck.version}</version></dependency>
+      <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId><version>4.7.0</version></dependency>
+      <dependency><groupId>net.java.dev.jna</groupId><artifactId>jna</artifactId><version>5.2.0</version></dependency>
+      <dependency><groupId>com.github.haifengl</groupId><artifactId>smile-core</artifactId><version>2.6.0</version></dependency>
+      <dependency><groupId>org.osgi</groupId><artifactId>org.osgi.service.prefs</artifactId><version>1.1.1</version></dependency>
+      <dependency>
+        <groupId>com.github.mauricioaniche</groupId><artifactId>ck</artifactId><version>0.7.0</version>
+        <exclusions><exclusion><groupId>org.osgi</groupId><artifactId>org.osgi.service.prefs</artifactId></exclusion></exclusions>
+      </dependency>
+      <dependency><groupId>org.json</groupId><artifactId>json</artifactId><version>20200518</version></dependency>
+      <dependency><groupId>org.apache.commons</groupId><artifactId>commons-collections4</artifactId><version>4.4</version></dependency>
+      <dependency><groupId>commons-io</groupId><artifactId>commons-io</artifactId><version>2.16.0</version></dependency>
+      <dependency><groupId>com.github.javaparser</groupId><artifactId>javaparser-core</artifactId><version>3.24.0</version></dependency>
+      <dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-api</artifactId><version>2.17.2</version></dependency>
+      <dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>2.17.2</version></dependency>
+    </dependencies>
+  </dependencyManagement>
 </project>
