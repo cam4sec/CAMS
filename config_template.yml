@@ -1,8 +1,13 @@
 appConfiguration: # Mandatory
-  appClassPath: "Application Class Path"  # Mandatory
+  appClassPath: "Application Class Path"  # Mandatory (not needed for the front end "java-ast")
   outputRootDir: "Root Directory for Output"  # Mandatory
   appRootPackage: "Optional: Root Package of the Application that need assessment"  # Optional
-  frontend: "java-soot"  # Optional: code front end, "java-soot" (default) or "python-ast" (appClassPath = Python source directory)
+  frontend: "java-soot"  # Optional: code front end, "java-soot" (default), "java-ast" (Java source code) or "python-ast" (appClassPath = Python source directory)
+  # Only for "java-ast" (then appClassPath is not needed). Paths may be glob patterns.
+  # sourcePaths: ["./project/src/main/java"]                    # folders with the Java sources
+  # sourceExcludes: ["org/example/thirdparty/*.java"]            # Optional: files to leave out, relative to a source folder
+  # classPath: ["./project/target/dependency/*.jar"]             # library jars (for Maven: mvn dependency:copy-dependencies)
+  # annotationProcessorPath: ["./project/target/dependency/lombok-*.jar"]  # Optional: annotation processors such as Lombok
 
 securityAssessmentConfig: # Mandatory
   weaknessCategoriesInfoPath: "Path of the SecPropertiesInfo file" # Mandatory

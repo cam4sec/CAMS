@@ -19,6 +19,7 @@ framework. Everything that is language or framework specific lives in a **code f
 | `cams-api` | Contracts and interfaces: program facts, CAMS SRM format, `CodeFrontend`, `SrmProvider`, `CallSiteMatcherFactory` | nothing |
 | `cams-core` | WiSeM, CAMS model, normalisation, classification, SRM catalog and generic matchers, output files, configuration | `cams-api` and generic libraries (no Soot, no SecuCheck) |
 | `cams-frontend-soot` | Code front end for Java bytecode with Soot (`java-soot`) | `cams-api`, Soot, JimpleProvider |
+| `cams-frontend-javaast` | Code front end for Java source code (`java-ast`): javac's desugared syntax trees, same facts as `java-soot`, no compiled classes needed | `cams-api`, the JDK's `jdk.compiler` |
 | `cams-frontend-facts` | Generic code front end that reads program facts from a JSON file | `cams-api`, Jackson |
 | `cams-frontend-python` | Code front end for Python source code (`python-ast`): ships a Python script that uses Python's own `ast` module | `cams-api`, `cams-frontend-facts` |
 | `cams-srm-providers` | SRM providers: `SWAN`, `SECUCHECK`, `SPRING_ANNOTATIONS`, `CAMS`, `SRM_COLLECTION`; the default SRM files | `cams-api`, SRM catalog and SecuCheck libraries |
@@ -118,6 +119,37 @@ The precision is set by `../srm-collector`, which also fills in Semgrep placehol
 * `securityAssessmentConfig.multiCweCategory` (default `FIRST`): the weakness category of an SRM with several CWEs.
   The weight is always the highest CWE weight. `FIRST` (TOSEM implementation) counts the SRM in the category of the
   first CWE; `HIGHEST_WEIGHT` counts it in the category of the CWE with the highest weight (ties: CWE name).
+
+## Java source front end (`java-ast`)
+
+The front end runs the Java compiler (javac) of the JDK that runs CAMS in memory: it parses the sources, runs the
+annotation processors (for example Lombok), attributes and desugars them (inner classes, lambdas, enhanced for loops,
+autoboxing, string and enum switches, try with resources, generics erasure, bridge methods). No class files are
+written. `BytecodeEmulator` then walks the desugared trees the way javac's code generator does and records the calls,
+jumps and line numbers in a `CodeModel`, so that it gets the same facts that `java-soot` reads from the class files:
+
+* the same methods (including `<clinit>`, lambda methods, bridge methods, enum and record methods);
+* every call as often as it is in the bytecode (field initializers in every constructor, finally blocks at every exit,
+  no calls in code that javac leaves out), with the target resolved like Soot resolves a method reference (classes
+  of the application and the JDK are complete, classes from library jars are phantom);
+* the line of every call as Soot gives it (Soot walks the code along the jumps and takes the last line it passed);
+* the annotations of methods and parameters (retention CLASS and RUNTIME).
+
+Configuration (`appConfiguration`): `frontend: "java-ast"`, `sourcePaths` (source folders, glob patterns allowed),
+`sourceExcludes` (optional, files to leave out, relative to a source folder), `classPath` (library jars, glob
+patterns allowed) and `annotationProcessorPath` (optional, for example the Lombok jar). `appClassPath` is not needed.
+
+The facts equal the facts of `java-soot` when the class files given to Soot were compiled from the same sources by
+the javac of the same JDK version (JDK 17 for WebGoat and ofbiz) with debug information (`-g`, the default of Maven
+and Gradle). Two differences remain: the classes come sorted by name (Soot gives them in the order of the file
+system), and in a few rare cases Soot's own Jimple clean up changes a line number or replaces a call (a call on a
+variable that is always `null`; a call whose result is copied once into another variable). On WebGoat and ofbiz this
+changes no CAMS result.
+
+The front end uses javac's internal API. The runnable jar opens it with `Add-Exports` in its manifest
+(`java -jar` works as before). When CAMS is started with `java -cp`, add
+`--add-exports jdk.compiler/com.sun.tools.javac.<pkg>=ALL-UNNAMED` for `api`, `code`, `comp`, `jvm`, `main`, `tree`
+and `util`.
 
 ## Python front end (`python-ast`)
 

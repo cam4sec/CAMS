@@ -31,7 +31,12 @@ public class ConfigLoader {
 
     private static Config checkForMandatoryField(Config config) {
         logNullErrorAndExit(config.getAppConfiguration(), "appConfiguration");
-        logNullErrorAndExit(config.getAppConfiguration().getAppClassPath(), "appConfiguration.appClassPath");
+        if ("java-ast".equalsIgnoreCase(config.getAppConfiguration().getFrontend())) {
+            // the Java AST front end reads the source code, it needs no compiled classes
+            logNullErrorAndExit(config.getAppConfiguration().getSourcePaths(), "appConfiguration.sourcePaths");
+        } else {
+            logNullErrorAndExit(config.getAppConfiguration().getAppClassPath(), "appConfiguration.appClassPath");
+        }
         logNullErrorAndExit(config.getAppConfiguration().getOutputRootDir(), "appConfiguration.outputRootDir");
 
         logNullErrorAndExit(config.getSecurityAssessmentConfig(), "securityAssessmentConfig");

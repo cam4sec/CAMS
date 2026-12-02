@@ -12,6 +12,8 @@ import de.upb.ra.data.inputModel.WeaknessCategoryWeights;
 import de.upb.ra.data.appConfigModel.Config;
 import de.upb.ra.data.appConfigModel.ConfigLoader;
 import de.upb.ra.data.appConfigModel.SrmSources;
+import de.upb.ra.frontend.javaast.JavaAstCodeFrontend;
+import de.upb.ra.frontend.javaast.JavaAstOptions;
 import de.upb.ra.frontend.python.PythonAstFrontend;
 import de.upb.ra.frontend.soot.SootCodeFrontend;
 import de.upb.ra.metrics.MultiCweCategoryRule;
@@ -174,10 +176,12 @@ public class CliArgParser implements Callable<Integer> {
      * @return Returns 0 if successful otherwise 1
      */
     public int parseArgs(Config config) {
-        log.info("Verifying the given app class path existence.");
-        val appClassFile = new File(config.getAppConfiguration().getAppClassPath());
-        if (!isDirectoryExist(appClassFile, false)) {
-            return 1;
+        if (config.getAppConfiguration().getAppClassPath() != null) {
+            log.info("Verifying the given app class path existence.");
+            val appClassFile = new File(config.getAppConfiguration().getAppClassPath());
+            if (!isDirectoryExist(appClassFile, false)) {
+                return 1;
+            }
         }
 
         log.info("Verifying the given output root directory existence.");
@@ -267,6 +271,13 @@ public class CliArgParser implements Callable<Integer> {
     private static CodeFrontend createFrontend(String frontendName, Config config) throws IOException {
         if (SootCodeFrontend.NAME.equalsIgnoreCase(frontendName)) {
             return SootCodeFrontend.create(new File(config.getAppConfiguration().getAppClassPath()));
+        }
+
+        if (JavaAstCodeFrontend.NAME.equalsIgnoreCase(frontendName)) {
+            // Java source code: the sources, the library jars and (optional) the annotation processors
+            val app = config.getAppConfiguration();
+            return JavaAstCodeFrontend.create(JavaAstOptions.fromPatterns(
+                    app.getSourcePaths(), app.getSourceExcludes(), app.getClassPath(), app.getAnnotationProcessorPath()));
         }
 
         if (PythonAstFrontend.NAME.equalsIgnoreCase(frontendName)) {

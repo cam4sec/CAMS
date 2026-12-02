@@ -23,6 +23,8 @@
     <module>cams-frontend-soot</module>
     <!-- Generic code front end that reads program facts from a JSON file (the program facts contract) -->
     <module>cams-frontend-facts</module>
+    <!-- Code front end: Java source code with the syntax trees of javac (same facts as Soot, no compiled classes needed) -->
+    <module>cams-frontend-javaast</module>
     <!-- Code front end: Python source code with Python's ast module (runs a Python script, writes program facts) -->
     <module>cams-frontend-python</module>
     <!-- SRM providers: SWAN JSON, SecuCheck FluentTQL, Spring annotations, CAMS SRM format -->
@@ -63,6 +65,7 @@
       <dependency><groupId>de.upb.ra</groupId><artifactId>cams-srm-providers</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>de.upb.ra</groupId><artifactId>cams-frontend-facts</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>de.upb.ra</groupId><artifactId>cams-frontend-python</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>de.upb.ra</groupId><artifactId>cams-frontend-javaast</artifactId><version>${project.version}</version></dependency>
 
       <!-- Same versions as the single module CAMS before the refactoring -->
       <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter-api</artifactId><version>5.10.0</version><scope>test</scope></dependency>
