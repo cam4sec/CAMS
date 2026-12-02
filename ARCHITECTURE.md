@@ -19,7 +19,7 @@ framework. Everything that is language or framework specific lives in a **code f
 | `cams-api` | Contracts and interfaces: program facts, CAMS SRM format, `CodeFrontend`, `SrmProvider`, `CallSiteMatcherFactory` | nothing |
 | `cams-core` | WiSeM, CAMS model, normalisation, classification, SRM catalog and generic matchers, output files, configuration | `cams-api` and generic libraries (no Soot, no SecuCheck) |
 | `cams-frontend-soot` | Code front end for Java bytecode with Soot (`java-soot`) | `cams-api`, Soot, JimpleProvider |
-| `cams-frontend-javaast` | Code front end for Java source code (`java-ast`): javac's desugared syntax trees, same facts as `java-soot`, no compiled classes needed | `cams-api`, the JDK's `jdk.compiler` |
+| `cams-frontend-javaast` | Code front ends for Java source code: `java-ast` (javac's desugared syntax trees, same facts as `java-soot`, no compiled classes needed) and `java-ast-light` (only parses the sources, fast, not exact) | `cams-api`, the JDK's `jdk.compiler` |
 | `cams-frontend-facts` | Generic code front end that reads program facts from a JSON file | `cams-api`, Jackson |
 | `cams-frontend-python` | Code front end for Python source code (`python-ast`): ships a Python script that uses Python's own `ast` module | `cams-api`, `cams-frontend-facts` |
 | `cams-srm-providers` | SRM providers: `SWAN`, `SECUCHECK`, `SPRING_ANNOTATIONS`, `CAMS`, `SRM_COLLECTION`; the default SRM files | `cams-api`, SRM catalog and SecuCheck libraries |
@@ -150,6 +150,22 @@ The front end uses javac's internal API. The runnable jar opens it with `Add-Exp
 (`java -jar` works as before). When CAMS is started with `java -cp`, add
 `--add-exports jdk.compiler/com.sun.tools.javac.<pkg>=ALL-UNNAMED` for `api`, `code`, `comp`, `jvm`, `main`, `tree`
 and `util`.
+
+## Light Java source front end (`java-ast-light`)
+
+`JavaLightFrontend` only parses the sources (javac's public parser API): no type checking, no library jars, no
+annotation processors and no compiled classes. It guesses the class of a call from what the source shows (the
+declared type of a local variable, parameter or field, a static call on a type name, a constructor call, a cast, a
+string literal, a method of the same class); type names are resolved with the imports and the classes of the
+application. A call target is written as `pkg.Class.name/argumentCount`, or `*.name/argumentCount` when the class
+is unknown (notation `java-light`). The front end brings its own matcher for SRMs in Soot notation: a call with a
+known class matches an SRM of that class, a call with an unknown class matches the first SRM with the same method
+name and number of arguments.
+
+It is much faster than `java-soot` and `java-ast`, but not exact: methods made by the compiler or by Lombok are
+missing, calls in lambdas belong to the enclosing method, inherited and chained calls have no class, implicit calls
+(autoboxing, enhanced for loops, string concatenation) are missing, and a finally block counts once. Configuration:
+`frontend: "java-ast-light"` and `sourcePaths` (and optional `sourceExcludes`).
 
 ## Python front end (`python-ast`)
 

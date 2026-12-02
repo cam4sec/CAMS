@@ -31,7 +31,8 @@ public class ConfigLoader {
 
     private static Config checkForMandatoryField(Config config) {
         logNullErrorAndExit(config.getAppConfiguration(), "appConfiguration");
-        if ("java-ast".equalsIgnoreCase(config.getAppConfiguration().getFrontend())) {
+        if ("java-ast".equalsIgnoreCase(config.getAppConfiguration().getFrontend())
+                || "java-ast-light".equalsIgnoreCase(config.getAppConfiguration().getFrontend())) {
             // the Java AST front end reads the source code, it needs no compiled classes
             logNullErrorAndExit(config.getAppConfiguration().getSourcePaths(), "appConfiguration.sourcePaths");
         } else {

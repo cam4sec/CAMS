@@ -14,6 +14,7 @@ import de.upb.ra.data.appConfigModel.ConfigLoader;
 import de.upb.ra.data.appConfigModel.SrmSources;
 import de.upb.ra.frontend.javaast.JavaAstCodeFrontend;
 import de.upb.ra.frontend.javaast.JavaAstOptions;
+import de.upb.ra.frontend.javaast.JavaLightFrontend;
 import de.upb.ra.frontend.python.PythonAstFrontend;
 import de.upb.ra.frontend.soot.SootCodeFrontend;
 import de.upb.ra.metrics.MultiCweCategoryRule;
@@ -271,6 +272,13 @@ public class CliArgParser implements Callable<Integer> {
     private static CodeFrontend createFrontend(String frontendName, Config config) throws IOException {
         if (SootCodeFrontend.NAME.equalsIgnoreCase(frontendName)) {
             return SootCodeFrontend.create(new File(config.getAppConfiguration().getAppClassPath()));
+        }
+
+        if (JavaLightFrontend.NAME.equalsIgnoreCase(frontendName)) {
+            // Java source code, light weight: only the sources are parsed (no library jars, no type checking)
+            val app = config.getAppConfiguration();
+            return JavaLightFrontend.create(JavaAstOptions.fromPatterns(
+                    app.getSourcePaths(), app.getSourceExcludes(), List.of(), List.of()));
         }
 
         if (JavaAstCodeFrontend.NAME.equalsIgnoreCase(frontendName)) {
